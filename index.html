@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Case Study 35 — Building Energy Load Estimator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --heat: #f97316;
+      --cool: #38bdf8;
+      --accent: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 1100px; margin: 0 auto; }
+    header { margin-bottom: 2rem; }
+    header h1 { font-size: 1.75rem; font-weight: 700; }
+    header p { color: var(--muted); font-size: 0.95rem; margin-top: 0.25rem; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      margin-bottom: 1.25rem;
+      color: #e2e8f0;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.6rem;
+    }
+
+    .control { margin-bottom: 1.1rem; }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      margin-bottom: 0.35rem;
+    }
+    .control-header span:last-child {
+      font-weight: 600;
+      color: var(--accent);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    select {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .metric-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem;
+      text-align: center;
+    }
+    .metric-box.heat { border-top: 3px solid var(--heat); }
+    .metric-box.cool { border-top: 3px solid var(--cool); }
+    .metric-label { font-size: 0.82rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .metric-value { font-size: 2rem; font-weight: 700; margin: 0.25rem 0; }
+    .heat .metric-value { color: var(--heat); }
+    .cool .metric-value { color: var(--cool); }
+    .metric-unit { font-size: 0.78rem; color: var(--muted); }
+
+    .advice-list { list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
+    .advice-item {
+      background: #0f172a;
+      border-left: 3px solid var(--accent);
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-size: 0.88rem;
+    }
+    .advice-item strong { color: #e2e8f0; display: block; margin-bottom: 0.15rem; }
+    .advice-item span { color: var(--muted); }
+
+    .note {
+      margin-top: 1.25rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Energy-Efficient Building Design Estimator</h1>
+      <p>Case Study 35 — Early-Stage Heating &amp; Cooling Load Predictor (UCI Energy Efficiency Model)</p>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Design Inputs -->
+      <div class="card">
+        <h2>Building Design Parameters</h2>
+
+        <div class="control">
+          <div class="control-header">
+            <span>Relative Compactness (X1)</span>
+            <span id="val-rc">0.76</span>
+          </div>
+          <input type="range" id="rc" min="0.62" max="0.98" step="0.01" value="0.76" />
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>Surface Area (X2, m²)</span>
+            <span id="val-sa">661.5</span>
+          </div>
+          <input type="range" id="sa" min="514.5" max="808.5" step="0.5" value="661.5" />
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>Wall Area (X3, m²)</span>
+            <span id="val-wa">318.5</span>
+          </div>
+          <input type="range" id="wa" min="245" max="416.5" step="0.5" value="318.5" />
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>Roof Area (X4, m²)</span>
+            <span id="val-ra">147.0</span>
+          </div>
+          <input type="range" id="ra" min="110.25" max="220.5" step="0.25" value="147.0" />
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>Overall Height (X5)</span>
+            <span id="val-oh">5.25 m</span>
+          </div>
+          <select id="oh">
+            <option value="3.5">3.5 m (Single Story)</option>
+            <option value="7.0" selected>7.0 m (Two Story)</option>
+          </select>
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>Orientation (X6)</span>
+            <span id="val-or">North</span>
+          </div>
+          <select id="or">
+            <option value="2">North (2)</option>
+            <option value="3">East (3)</option>
+            <option value="4">South (4)</option>
+            <option value="5">West (5)</option>
+          </select>
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>Glazing Area (X7)</span>
+            <span id="val-ga">25%</span>
+          </div>
+          <select id="ga">
+            <option value="0.0">0% (No Glazing)</option>
+            <option value="0.1">10% of Floor Area</option>
+            <option value="0.25" selected>25% of Floor Area</option>
+            <option value="0.4">40% of Floor Area</option>
+          </select>
+        </div>
+
+        <div class="control">
+          <div class="control-header">
+            <span>Glazing Distribution (X8)</span>
+            <span id="val-gd">Uniform</span>
+          </div>
+          <select id="gd">
+            <option value="0">Uniform (0)</option>
+            <option value="1">North (1)</option>
+            <option value="2">East (2)</option>
+            <option value="3">South (3)</option>
+            <option value="4">West (4)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Right: Predictions & Architect Brief -->
+      <div class="card">
+        <h2>Predicted Energy Loads</h2>
+        <div class="results-grid">
+          <div class="metric-box heat">
+            <div class="metric-label">Heating Load (Y1)</div>
+            <div class="metric-value" id="pred-heat">--</div>
+            <div class="metric-unit">kWh/m²</div>
+          </div>
+          <div class="metric-box cool">
+            <div class="metric-label">Cooling Load (Y2)</div>
+            <div class="metric-value" id="pred-cool">--</div>
+            <div class="metric-unit">kWh/m²</div>
+          </div>
+        </div>
+
+        <h2>Live Design Recommendations</h2>
+        <ul class="advice-list" id="advice-list"></ul>
+
+        <p class="note">
+          Estimates use regularised linear surrogate coefficients calibrated to the UCI Energy Efficiency dataset.
+          Run <code>01_Regularisation_Models.ipynb</code> &amp; <code>02_Ensemble_Benchmark.ipynb</code> for full CV &amp; Random Forest results.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const els = {
+      rc: document.getElementById("rc"),
+      sa: document.getElementById("sa"),
+      wa: document.getElementById("wa"),
+      ra: document.getElementById("ra"),
+      oh: document.getElementById("oh"),
+      or: document.getElementById("or"),
+      ga: document.getElementById("ga"),
+      gd: document.getElementById("gd"),
+    };
+
+    const labels = {
+      rc: document.getElementById("val-rc"),
+      sa: document.getElementById("val-sa"),
+      wa: document.getElementById("val-wa"),
+      ra: document.getElementById("val-ra"),
+      oh: document.getElementById("val-oh"),
+      or: document.getElementById("val-or"),
+      ga: document.getElementById("val-ga"),
+      gd: document.getElementById("val-gd"),
+    };
+
+    const orientNames = { "2": "North", "3": "East", "4": "South", "5": "West" };
+    const distNames = { "0": "Uniform", "1": "North", "2": "East", "3": "South", "4": "West" };
+
+    function update() {
+      const rc = parseFloat(els.rc.value);
+      const sa = parseFloat(els.sa.value);
+      const wa = parseFloat(els.wa.value);
+      const ra = parseFloat(els.ra.value);
+      const oh = parseFloat(els.oh.value);
+      const orVal = parseFloat(els.or.value);
+      const ga = parseFloat(els.ga.value);
+      const gd = parseFloat(els.gd.value);
+
+      labels.rc.textContent = rc.toFixed(2);
+      labels.sa.textContent = sa.toFixed(1);
+      labels.wa.textContent = wa.toFixed(1);
+      labels.ra.textContent = ra.toFixed(2);
+      labels.oh.textContent = oh.toFixed(1) + " m";
+      labels.or.textContent = orientNames[els.or.value];
+      labels.ga.textContent = Math.round(ga * 100) + "%";
+      labels.gd.textContent = distNames[els.gd.value];
+
+      // Regularised surrogate estimates (kWh/m²)
+      const heat = Math.max(5, 18.0 - 22.0 * (rc - 0.76) + 0.015 * (sa - 661.5) + 0.025 * (wa - 318.5) + 3.8 * (oh - 5.25) + 19.5 * ga);
+      const cool = Math.max(8, 21.5 - 20.0 * (rc - 0.76) + 0.012 * (sa - 661.5) + 0.020 * (wa - 318.5) + 3.5 * (oh - 5.25) + 16.0 * ga + 0.35 * (gd === 4 ? 1 : 0));
+
+      document.getElementById("pred-heat").textContent = heat.toFixed(2);
+      document.getElementById("pred-cool").textContent = cool.toFixed(2);
+
+      // Dynamic recommendations
+      const advice = [];
+      if (rc < 0.75) {
+        advice.push({
+          title: "Increase Relative Compactness",
+          text: "Compactness below 0.75 increases exterior surface exposure, driving up both heating and cooling loads."
+        });
+      } else {
+        advice.push({
+          title: "Good Massing Compactness",
+          text: "Your compact form factor minimizes conductive heat transfer across the building envelope."
+        });
+      }
+
+      if (ga >= 0.4) {
+        advice.push({
+          title: "High Glazing Area (40%)",
+          text: "Consider reducing glazing to 10%–25% or adding external shading to prevent summer cooling spikes."
+        });
+      } else {
+        advice.push({
+          title: "Balanced Glazing Ratio",
+          text: "Glazing at 25% or below keeps solar heat gain manageable while maintaining daylighting."
+        });
+      }
+
+      if (gd === 4 || orVal === 5) {
+        advice.push({
+          title: "West-Facing Solar Exposure",
+          text: "West glazing/orientation increases afternoon cooling peaks; use vertical fins or low-SHGC glass."
+        });
+      }
+
+      const listEl = document.getElementById("advice-list");
+      listEl.innerHTML = advice.map(a => `<li class="advice-item"><strong>${a.title}</strong><span>${a.text}</span></li>`).join("");
+    }
+
+    Object.values(els).forEach(el => el.addEventListener("input", update));
+    update();
+  </script>
+</body>
+</html>

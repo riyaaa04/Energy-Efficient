@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Case Study 35 Report — Riya Singh (Roll No. 26)</title>
+  <style>
+    @page { size: A4; margin: 20mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1e293b;
+      line-height: 1.55;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+      background: #ffffff;
+    }
+    .cover {
+      border-bottom: 3px solid #0f172a;
+      padding-bottom: 1.25rem;
+      margin-bottom: 1.75rem;
+    }
+    .course {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #475569;
+      font-weight: 700;
+    }
+    h1 {
+      font-size: 1.75rem;
+      color: #0f172a;
+      margin: 0.35rem 0 0.75rem;
+    }
+    .meta {
+      display: flex;
+      gap: 2rem;
+      font-size: 0.95rem;
+      color: #334155;
+      background: #f8fafc;
+      padding: 0.65rem 1rem;
+      border-left: 4px solid #0f172a;
+      border-radius: 4px;
+    }
+    h2 {
+      font-size: 1.2rem;
+      color: #0f172a;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 0.3rem;
+      margin-top: 1.6rem;
+      margin-bottom: 0.7rem;
+    }
+    p, li { font-size: 0.95rem; }
+    ul { padding-left: 1.3rem; margin: 0.4rem 0 0.8rem; }
+    li { margin-bottom: 0.35rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.8rem 0 1.2rem;
+      font-size: 0.88rem;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 0.5rem 0.7rem;
+      text-align: left;
+    }
+    th { background: #f1f5f9; color: #0f172a; font-weight: 600; }
+    code {
+      background: #f1f5f9;
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+      font-size: 0.86rem;
+    }
+    .print-bar {
+      background: #0f172a;
+      color: #fff;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      margin-bottom: 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+    .print-bar button {
+      background: #10b981;
+      color: #fff;
+      border: none;
+      padding: 0.45rem 1rem;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    @media print {
+      .print-bar { display: none; }
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <span>Ready to export as PDF: Click <strong>Save as PDF</strong> or press <strong>Cmd + P</strong></span>
+    <button onclick="window.print()">Save / Print PDF</button>
+  </div>
+
+  <div class="cover">
+    <div class="course">Foundation of AI, ML and Data Science &amp; Machine Learning and Model Building • Case Study No. 35</div>
+    <h1>Energy-Efficient Building Design: Predicting Heating and Cooling Loads</h1>
+    <div class="meta">
+      <div><strong>Name:</strong> Riya Singh</div>
+      <div><strong>Roll No:</strong> 26</div>
+      <div><strong>Dataset:</strong> UCI Energy Efficiency (ENB2012)</div>
+    </div>
+  </div>
+
+  <h2>1. Problem Statement</h2>
+  <p>
+    An architecture firm needs to estimate a building's <strong>Heating Load (Y1)</strong> and <strong>Cooling Load (Y2)</strong> early in the schematic design stage, before running expensive physics simulations. Using the UCI Energy Efficiency dataset (768 simulated buildings, 8 design features), we address severe <strong>multicollinearity</strong> among geometric features, compare regularised linear models against Random Forest, and translate feature importance into actionable design guidance.
+  </p>
+
+  <h2>2. Correlation Analysis &amp; Multicollinearity (VIF)</h2>
+  <p>
+    Building geometry features are tightly coupled, including the exact linear identity:
+    <code>Surface_Area = 2 × Roof_Area + Wall_Area</code>.
+    Pairwise correlations show extreme coupling (e.g., <code>Relative_Compactness</code> vs. <code>Surface_Area</code>: <em>r ≈ -0.99</em>; <code>Roof_Area</code> vs. <code>Overall_Height</code>: <em>r ≈ -0.97</em>).
+  </p>
+  <table>
+    <thead>
+      <tr><th>Feature</th><th>VIF Severity</th><th>Explanation</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>Surface_Area</code>, <code>Roof_Area</code>, <code>Wall_Area</code>, <code>Relative_Compactness</code></td><td><strong>Severe (VIF &gt; 100)</strong></td><td>Geometrically coupled; exact/near-exact linear dependencies.</td></tr>
+      <tr><td><code>Overall_Height</code></td><td><strong>High (VIF &gt; 30)</strong></td><td>Strongly coupled to Roof Area and Compactness.</td></tr>
+      <tr><td><code>Glazing_Area</code>, <code>Glazing_Area_Distribution</code>, <code>Orientation</code></td><td><strong>Low (VIF ≈ 1.0)</strong></td><td>Orthogonal experimental design factors.</td></tr>
+    </tbody>
+  </table>
+  <p>
+    <strong>Impact on OLS:</strong> Near-singular $(X^T X)$ inflates $(X^T X)^{-1}$, causing high coefficient variance and sign flips.
+  </p>
+
+  <h2>3. Regularisation &amp; Ensemble Benchmark</h2>
+  <p>
+    All features were standardized using <code>StandardScaler</code> after <code>train_test_split</code> (and inside <code>make_pipeline</code> for 5-fold CV) to prevent data leakage.
+  </p>
+  <table>
+    <thead>
+      <tr><th>Model</th><th>Penalty / Architecture</th><th>Handles Multicollinearity?</th><th>Typical 5-Fold CV R²</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>OLS</strong></td><td>None</td><td>No (Unstable)</td><td>~0.88 – 0.91</td></tr>
+      <tr><td><strong>Ridge</strong></td><td>L2 ($\alpha \|\beta\|_2^2$)</td><td>Yes (shrinks correlated weights together)</td><td>~0.88 – 0.92</td></tr>
+      <tr><td><strong>Lasso</strong></td><td>L1 ($\alpha \|\beta\|_1$)</td><td>Yes (zeros out redundant features)</td><td>~0.88 – 0.92</td></tr>
+      <tr><td><strong>Elastic Net</strong></td><td>L1 + L2</td><td>Yes (grouping + sparsity)</td><td>~0.88 – 0.92</td></tr>
+      <tr><td><strong>Random Forest</strong></td><td>300 Decision Trees</td><td>Yes + Captures non-linearity</td><td><strong>&gt; 0.96 – 0.99</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Permutation Importance: Heating vs. Cooling Drivers</h2>
+  <ul>
+    <li><strong>Heating Load (Y1):</strong> Driven primarily by <strong>conductive heat loss</strong> through the building envelope. Top drivers are <code>Relative_Compactness</code>, <code>Overall_Height</code>, and <code>Surface_Area</code>. <code>Orientation</code> has minimal impact.</li>
+    <li><strong>Cooling Load (Y2):</strong> Driven by envelope heat gain <strong>plus solar radiation</strong>. Consequently, <code>Glazing_Area</code> and <code>Glazing_Area_Distribution</code> (especially West/South afternoon sun) carry higher relative importance for cooling than for heating.</li>
+  </ul>
+
+  <h2>5. Architect Brief — Design Recommendations</h2>
+  <ul>
+    <li><strong>Maximize Compactness:</strong> Favor compact, low surface-to-volume massing to reduce both heating and cooling loads.</li>
+    <li><strong>Cap Glazing Area (10%–25%):</strong> Avoid 40% glazing unless paired with high-performance glass or external shading.</li>
+    <li><strong>Control Glazing Distribution:</strong> Avoid unshaded West-facing glass to prevent summer cooling peaks.</li>
+    <li><strong>Balance Height &amp; Roof Area:</strong> Pair taller massing with compact footprints and high roof insulation.</li>
+  </ul>
+</body>
+</html>
